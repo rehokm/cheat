@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "cheat",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["MinecraftClientMixin", "WorldRendererMixin", "InGameHudMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
