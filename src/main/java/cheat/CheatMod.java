@@ -1,3 +1,104 @@
+package cheat;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.hud.InGameHud;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.text.Text;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.RotationAxis;
+import net.minecraft.world.RaycastContext;
+import org.joml.Matrix4f;
+import org.lwjgl.glfw.GLFW;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+public class CheatMod implements ClientModInitializer {
+
+    public static boolean killAura = false;
+    public static boolean killAura360 = false;
+    public static boolean triggerBot = false;
+    public static boolean velocity = false;
+    public static boolean fly = false;
+    public static boolean speed = false;
+    public static boolean fullbright = false;
+    public static boolean fpsBoost = false;
+    public static boolean esp = false;
+    public static boolean chinaHat = false;
+    public static boolean hpIndicator = false;
+    public static boolean hitboxes = false;
+    public static boolean targetHud = true;
+
+    public static final double KA_RANGE = 3.0;
+    public static final double KA360_RANGE = 4.5;
+    public static final int MAX_TARGETS_360 = 3;
+
+    public static int kaCooldown = 0;
+    public static int tbCooldown = 0;
+    public static boolean rsHeld = false;
+    public static boolean firstTick = true;
+
+    public static int origRenderDistance = -1;
+    public static boolean origClouds = true;
+    public static boolean origEntityShadows = true;
+    public static int origParticles = 0;
+    public static boolean origVsync = false;
+    public static int origMaxFps = 120;
+
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final File CONFIG = new File("config/rocket.json");
+
+    public static class Config {
+        public boolean killAura, killAura360, triggerBot, velocity, fly, speed;
+        public boolean fullbright, fpsBoost, esp, chinaHat, hpIndicator, hitboxes, targetHud;
+    }
+
+    public static void loadConfig() {
+        try {
+            if (!CONFIG.exists()) return;
+            Config c = GSON.fromJson(new FileReader(CONFIG), Config.class);
+            if (c == null) return;
+            killAura = c.killAura; killAura360 = c.killAura360;
+            triggerBot = c.triggerBot; velocity = c.velocity;
+            fly = c.fly; speed = c.speed;
+            fullbright = c.fullbright; fpsBoost = c.fpsBoost; esp = c.esp;
+            chinaHat = c.chinaHat; hpIndicator = c.hpIndicator;
+            hitboxes = c.hitboxes; targetHud = c.targetHud;
+            System.out.println("[ROCKET] Config loaded");
+        } catch (Exception e) {
+            System.out.println("[ROCKET] Config load failed: " + e.getMessage());
+        }
+    }
 public static void saveConfig() {
         try {
             CONFIG.getParentFile().mkdirs();
@@ -16,7 +117,7 @@ public static void saveConfig() {
             System.out.println("[ROCKET] Config save failed: " + e.getMessage());
         }
     }
-public static void toggleFps(MinecraftClient client) {
+        public static void toggleFps(MinecraftClient client) {
         fpsBoost = !fpsBoost;
         if (fpsBoost) applyFps(client);
         else restoreFps(client);
