@@ -1,7 +1,352 @@
-{
-  "required": true,
-  "package": "cheat",
-  "compatibilityLevel": "JAVA_21",
-  "client": ["MinecraftClientMixin", "InGameHudMixin"],
-  "injectors": { "defaultRequire": 1 }
+package cheat.mixin;
+
+import cheat.CheatMod;
+import cheat.gui.RocketMenu;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.hud.InGameHud;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.text.Text;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
+import org.lwjgl.glfw.GLFW;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+@Mixin(MinecraftClient.class)
+class MinecraftClientMixin {
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void onTick(CallbackInfo ci) {
+        MinecraftClient client = (MinecraftClient)(Object)this;
+        if (client.player == null || client.world == null) return;
+
+        if (CheatMod.firstTick) {
+            CheatMod.firstTick = false;
+            if (CheatMod.fpsBoost) CheatMod.applyFps(client);
+        }
+
+        boolean rsDown = InputUtil.isKeyPressed(client.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT);
+        if (rsDown && !CheatMod.rsHeld) {
+            CheatMod.rsHeld = true;
+            if (client.currentScreen == null) client.setScreen(new RocketMenu());
+            else if (client.currentScreen instanceof RocketMenu) client.setScreen(null);
+        }
+        if (!rsDown) CheatMod.rsHeld = false;
+
+        if (client.currentScreen != null) return;
+
+        if (CheatMod.killAura360) tickKillAura360(client);
+        else if (CheatMod.killAura) tickKillAura(client);
+
+        if (CheatMod.triggerBot) {
+            PlayerEntity tbTarget = pickBestTarget(client);
+            if (tbTarget == null || client.player.distanceTo(tbTarget) > CheatMod.KA_RANGE) {
+                CheatMod.tbTargetTicks = 0;
+            } else {
+                tickTriggerBot(client);
+            }
+        }
+
+        if (CheatMod.velocity) tickVelocity(client);
+        if (CheatMod.fly) tickFly(client);
+        if (CheatMod.speed) tickSpeed(client);
+    }
+
+    private void tickKillAura(MinecraftClient client) {
+        if (CheatMod.kaCooldown > 0) { CheatMod.kaCooldown--; return; }
+
+        PlayerEntity target = pickBestTarget(client);
+        if (target == null) return;
+
+        double px = target.getX() + target.getVelocity().x * 2.0;
+        double py = target.getY() + target.getVelocity().y * 2.0;
+        double pz = target.getZ() + target.getVelocity().z * 2.0;
+
+        float[] rot = calcRotationTo(client, px, py + target.getEyeHeight(target.getPose()), pz);
+        smoothRotateAdaptive(client, rot[0], rot[1]);
+
+        if (!isVisible(client, target)) return;
+
+        client.interactionManager.attackEntity(client.player, target);
+        client.player.swingHand(Hand.MAIN_HAND);
+        CheatMod.kaCooldown = 5 + (int)(Math.random() * 6);
+    }
+
+    private void tickTriggerBot(MinecraftClient client) {
+        if (CheatMod.tbCooldown > 0) { CheatMod.tbCooldown--; return; }
+
+        PlayerEntity target = pickBestTarget(client);
+        if (target == null) return;
+
+        double px = target.getX() + target.getVelocity().x * 2.0;
+        double py = target.getY() + target.getVelocity().y * 2.0;
+        double pz = target.getZ() + target.getVelocity().z * 2.0;
+
+        float[] rot = calcRotationTo(client, px, py + target.getEyeHeight(target.getPose()), pz);
+        smoothRotateAdaptive(client, rot[0], rot[1]);
+
+        if (!isVisible(client, target)) return;
+
+        if (CheatMod.tbTargetTicks < 3) {
+            CheatMod.tbTargetTicks++;
+            return;
+        }
+double dx = target.getX() - client.player.getX();
+        double dz = target.getZ() - client.player.getZ();
+        double targetYaw = Math.toDegrees(Math.atan2(dz, dx)) - 90.0;
+        double deltaYaw = Math.abs(MathHelper.wrapDegrees((float)(targetYaw - client.player.getYaw())));
+        if (deltaYaw > 90.0) return;
+
+        if (client.player.getVelocity().length() > 1.0) return;
+
+        client.interactionManager.attackEntity(client.player, target);
+        client.player.swingHand(Hand.MAIN_HAND);
+        CheatMod.tbCooldown = 5 + (int)(Math.random() * 6);
+    }
+
+    private PlayerEntity pickBestTarget(MinecraftClient client) {
+        PlayerEntity best = null;
+        double bestScore = Double.MAX_VALUE;
+
+        for (PlayerEntity p : client.world.getPlayers()) {
+            if (p == client.player || !p.isAlive()) continue;
+            if (p.isSpectator() || p.isCreative()) continue;
+
+            double dist = client.player.distanceTo(p);
+            if (dist > CheatMod.KA_RANGE) continue;
+            if (!isVisible(client, p)) continue;
+
+            double dx = p.getX() - client.player.getX();
+            double dz = p.getZ() - client.player.getZ();
+            double targetYaw = Math.toDegrees(Math.atan2(dz, dx)) - 90.0;
+            double deltaYaw = Math.abs(MathHelper.wrapDegrees((float)(targetYaw - client.player.getYaw())));
+
+            double score = dist + deltaYaw * 0.02 + p.getHealth() * 0.1;
+            if (score < bestScore) { bestScore = score; best = p; }
+        }
+        return best;
+    }
+
+    private boolean isVisible(MinecraftClient client, Entity target) {
+        Vec3d eye = client.player.getEyePos();
+        Vec3d to = new Vec3d(target.getX(), target.getY() + target.getHeight() / 2.0, target.getZ());
+        var bhr = client.world.raycast(new RaycastContext(
+                eye, to, RaycastContext.ShapeType.COLLIDER,
+                RaycastContext.FluidHandling.NONE, client.player));
+        return bhr.getType() == HitResult.Type.MISS;
+    }
+
+    private float[] calcRotationTo(MinecraftClient client, double tx, double ty, double tz) {
+        double dx = tx - client.player.getX();
+        double dy = ty - (client.player.getY() + client.player.getEyeHeight(client.player.getPose()));
+        double dz = tz - client.player.getZ();
+        double dist = Math.sqrt(dx * dx + dz * dz);
+        float yaw = (float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        float pitch = (float)(-Math.toDegrees(Math.atan2(dy, dist)));
+        return new float[]{yaw, pitch};
+    }
+
+    private void smoothRotateAdaptive(MinecraftClient client, float targetYaw, float targetPitch) {
+        float jitter = (float)((Math.random() - 0.5) * 1.2);
+        targetYaw += jitter;
+        targetPitch += jitter;
+
+        float curYaw = client.player.getYaw();
+        float deltaYaw = MathHelper.wrapDegrees(targetYaw - curYaw);
+        float step = MathHelper.clamp(Math.abs(deltaYaw) * 0.35f, 4f, 18f);
+        client.player.setYaw(curYaw + MathHelper.clamp(deltaYaw, -step, step));
+
+        float curPitch = client.player.getPitch();
+        float deltaPitch = targetPitch - curPitch;
+        float pStep = MathHelper.clamp(Math.abs(deltaPitch) * 0.35f, 4f, 18f);
+        client.player.setPitch(curPitch + MathHelper.clamp(deltaPitch, -pStep, pStep));
+    }
+
+    private void tickKillAura360(MinecraftClient client) {
+        if (CheatMod.kaCooldown > 0) { CheatMod.kaCooldown--; return; }
+
+        List<PlayerEntity> targets = new ArrayList<>();
+        for (PlayerEntity p : client.world.getPlayers()) {
+            if (p == client.player || !p.isAlive()) continue;
+            if (p.isSpectator() || p.isCreative()) continue;
+            if (client.player.distanceTo(p) <= CheatMod.KA360_RANGE && isVisible(client, p)) {
+                targets.add(p);
+            }
+        }
+        if (targets.isEmpty()) return;
+targets.sort(Comparator.comparingDouble(client.player::distanceTo));
+        int hits = Math.min(CheatMod.MAX_TARGETS_360, targets.size());
+        float[] rot = calcRotationTo(client, targets.get(0).getX(),
+                targets.get(0).getY() + 1.0, targets.get(0).getZ());
+        smoothRotateAdaptive(client, rot[0], rot[1]);
+
+        for (int i = 0; i < hits; i++) {
+            client.interactionManager.attackEntity(client.player, targets.get(i));
+        }
+        client.player.swingHand(Hand.MAIN_HAND);
+        CheatMod.kaCooldown = 3 + (int)(Math.random() * 4);
+    }
+
+    private void tickVelocity(MinecraftClient client) {
+        if (client.player.hurtTime > 0) {
+            var v = client.player.getVelocity();
+            client.player.setVelocity(v.x * 0.5, v.y, v.z * 0.5);
+        }
+    }
+
+    private void tickFly(MinecraftClient client) {
+        if (client.options.jumpKey.isPressed()) {
+            client.player.setVelocity(client.player.getVelocity().x, 0.42, client.player.getVelocity().z);
+        } else if (client.options.sneakKey.isPressed()) {
+            client.player.setVelocity(client.player.getVelocity().x, -0.42, client.player.getVelocity().z);
+        } else {
+            client.player.setVelocity(client.player.getVelocity().x, 0.0, client.player.getVelocity().z);
+        }
+        client.player.fallDistance = 0;
+    }
+
+    private void tickSpeed(MinecraftClient client) {
+        if (client.player.isOnGround() && client.player.isSprinting()) {
+            var v = client.player.getVelocity();
+            client.player.setVelocity(v.x * 1.35, v.y, v.z * 1.35);
+        }
+    }
+}
+
+@Mixin(InGameHud.class)
+class InGameHudMixin {
+    @Inject(method = "render", at = @At("TAIL"))
+    private void onRenderHud(DrawContext context, float tickDelta, CallbackInfo ci) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || client.world == null) return;
+
+        int sw = client.getWindow().getScaledWidth();
+        int sh = client.getWindow().getScaledHeight();
+
+        for (PlayerEntity p : client.world.getPlayers()) {
+            if (p == client.player || !p.isAlive()) continue;
+            if (client.player.distanceTo(p) > 64) continue;
+
+            Vec3d pos = new Vec3d(p.getX(), p.getY() + p.getHeight() + 0.2, p.getZ());
+            Vec3d cam = client.gameRenderer.getCamera().getCameraPos();
+
+            double dx = pos.x - cam.x;
+            double dy = pos.y - cam.y;
+            double dz = pos.z - cam.z;
+
+            float yaw = client.gameRenderer.getCamera().getYaw();
+            double rad = Math.toRadians(yaw);
+            double rx = dx * Math.cos(-rad) - dz * Math.sin(-rad);
+            double rz = dx * Math.sin(-rad) + dz * Math.cos(-rad);
+            if (rz <= 0.1) continue;
+
+            double fov = client.options.getFov().getValue();
+            double scale = (sh / 2.0) / Math.tan(Math.toRadians(fov / 2.0));
+            double sx = sw / 2.0 + rx / rz * scale;
+            double sy = sh / 2.0 - dy / rz * scale;
+            if (sx < -100  sx > sw + 100  sy < -100 || sy > sh + 100) continue;
+
+            if (CheatMod.chinaHat) {
+                int w = 40;
+                context.fill((int)sx - w / 2, (int)sy - 20, (int)sx + w / 2, (int)sy - 16, 0xFFFFD700);
+                context.fill((int)sx - w / 4, (int)sy - 24, (int)sx + w / 4, (int)sy - 20, 0xFFFFD700);
+                context.fill((int)sx - 4, (int)sy - 28, (int)sx + 4, (int)sy - 24, 0xFFFFD700);
+            }
+            if (CheatMod.hpIndicator) {
+                String hp = String.format("%.0f/%.0f HP", p.getHealth(), p.getMaxHealth());
+                int tw = client.textRenderer.getWidth(hp);
+                context.drawTextWithShadow(client.textRenderer, Text.literal(hp),
+                        (int)sx - tw / 2, (int)sy - 40, 0xFFFF5555);
+            }
+        }
+int y = 10;
+        context.drawTextWithShadow(client.textRenderer, Text.literal("Active potions"), 6, y, 0xFFFF55);
+        y += 12;
+        for (StatusEffectInstance e : client.player.getStatusEffects()) {
+            String name = e.getEffectType().value().getName().getString();
+            int sec = e.getDuration() / 20;
+            context.drawTextWithShadow(client.textRenderer,
+                    Text.literal(name + " " + sec + "s"), 6, y, 0xFFFFFF);
+            y += 12;
+        }
+
+        y += 6;
+        context.drawTextWithShadow(client.textRenderer, Text.literal("Cooldowns"), 6, y, 0xFFFF55);
+        y += 12;
+        ItemStack main = client.player.getMainHandStack();
+        if (!main.isEmpty()) {
+            float cd = client.player.getItemCooldownManager().getCooldownProgress(main, tickDelta);
+            context.drawTextWithShadow(client.textRenderer,
+                    Text.literal(main.getName().getString() + (cd > 0 ? " CD" : " Ready")),
+                    6, y, 0xFFFFFF);
+        }
+
+        if (CheatMod.targetHud) {
+            PlayerEntity target = null;
+            double best = CheatMod.KA_RANGE + 2;
+            for (PlayerEntity p : client.world.getPlayers()) {
+                if (p == client.player || !p.isAlive()) continue;
+                double d = client.player.distanceTo(p);
+                if (d < best) { best = d; target = p; }
+            }
+            if (target != null) {
+                int cx = sw / 2;
+                int cy = sh / 2 - 60;
+                context.fill(cx - 90, cy - 6, cx + 90, cy + 44, 0x80000000);
+                context.drawCenteredTextWithShadow(client.textRenderer,
+                        Text.literal(target.getName().getString()), cx, cy, 0xFFFFFF);
+                context.drawCenteredTextWithShadow(client.textRenderer,
+                        Text.literal(String.format("%.1f HP | %.1f m", target.getHealth(), best)),
+                        cx, cy + 14, 0xFF5555);
+                context.drawCenteredTextWithShadow(client.textRenderer,
+                        Text.literal("Target"), cx, cy + 28, 0xAAAAAA);
+            }
+        }
+
+        int rx = sw - 130;
+        int ry = 10;
+        context.fill(rx - 4, ry - 4, sw - 4, ry + 52, 0x80000000);
+        context.drawTextWithShadow(client.textRenderer,
+                Text.literal("Server: " + (client.getCurrentServerEntry() != null
+                        ? client.getCurrentServerEntry().address : "Singleplayer")),
+                rx, ry, 0xFFFF55);
+        context.drawTextWithShadow(client.textRenderer,
+                Text.literal("TPS: ~20.0"), rx, ry + 14, 0xFFFFFF);
+        context.drawTextWithShadow(client.textRenderer,
+                Text.literal("Online: " + client.world.getPlayers().size()), rx, ry + 28, 0xFFFFFF);
+        context.drawTextWithShadow(client.textRenderer,
+                Text.literal("Ping: 0ms"), rx, ry + 42, 0xFFFFFF);
+
+        List<String> mods = new ArrayList<>();
+        if (CheatMod.killAura) mods.add("KillAura");
+        if (CheatMod.killAura360) mods.add("KillAura360");
+        if (CheatMod.triggerBot) mods.add("TriggerBot");
+        if (CheatMod.velocity) mods.add("Velocity");
+        if (CheatMod.fly) mods.add("Fly");
+        if (CheatMod.speed) mods.add("Speed");
+        if (CheatMod.fullbright) mods.add("Fullbright");
+        if (CheatMod.fpsBoost) mods.add("FpsBoost");
+        if (CheatMod.chinaHat) mods.add("ChinaHat");
+        if (CheatMod.hpIndicator) mods.add("HPIndicator");
+
+        int my = sh - 10 - mods.size() * 12;
+        for (String m : mods) {
+            context.drawTextWithShadow(client.textRenderer, Text.literal(m), sw - 80, my, 0x00FF88);
+            my += 12;
+        }
+    }
 }
