@@ -233,7 +233,7 @@ class InGameHudMixin {
     private void onRenderHud(DrawContext context,net.minecraft.client.render.RenderTickCounter tickCounter, CallbackInfo ci ) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.world == null) return;
-        float tickDelta = tickCounter.getTickDelta(false);
+        float tickDelta = tickCounter.getTickProgress(false);
 
         int sw = client.getWindow().getScaledWidth();
         int sh = client.getWindow().getScaledHeight();
