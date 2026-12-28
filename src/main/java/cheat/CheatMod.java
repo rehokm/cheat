@@ -8,13 +8,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
@@ -25,11 +18,9 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
-import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -92,25 +83,24 @@ public class CheatMod implements ClientModInitializer {
             fullbright = c.fullbright; fpsBoost = c.fpsBoost; esp = c.esp;
             chinaHat = c.chinaHat; hpIndicator = c.hpIndicator;
             hitboxes = c.hitboxes; targetHud = c.targetHud;
-            System.out.println("[ROCKET] Config loaded");
         } catch (Exception e) {
             System.out.println("[ROCKET] Config load failed: " + e.getMessage());
         }
     }
-public static void saveConfig() {
+
+    public static void saveConfig() {
         try {
             CONFIG.getParentFile().mkdirs();
             Config c = new Config();
             c.killAura = killAura; c.killAura360 = killAura360;
             c.triggerBot = triggerBot; c.velocity = velocity;
             c.fly = fly; c.speed = speed;
-            c.fullbright = fullbright; c.fpsBoost = fpsBoost; c.esp = esp;
+c.fullbright = fullbright; c.fpsBoost = fpsBoost; c.esp = esp;
             c.chinaHat = chinaHat; c.hpIndicator = hpIndicator;
             c.hitboxes = hitboxes; c.targetHud = targetHud;
             FileWriter w = new FileWriter(CONFIG);
             GSON.toJson(c, w);
             w.close();
-            System.out.println("[ROCKET] Config saved");
         } catch (Exception e) {
             System.out.println("[ROCKET] Config save failed: " + e.getMessage());
         }
@@ -181,7 +171,8 @@ public static void saveConfig() {
                     Text.literal("Close"), b -> this.close())
                     .dimensions(cx + 2, cy + gap * 6, w / 2 - 2, h).build());
         }
-private void addBtn(int cx, int y, int w, int h, String name, boolean state, Runnable action) {
+
+        private void addBtn(int cx, int y, int w, int h, String name, boolean state, Runnable action) {
             addDrawableChild(ButtonWidget.builder(
                     Text.literal(name + ": " + (state ? "ON" : "OFF")),
                     b -> { action.run(); refresh(); })
@@ -192,8 +183,7 @@ private void addBtn(int cx, int y, int w, int h, String name, boolean state, Run
             this.clearChildren();
             this.init();
         }
-
-        @Override
+@Override
         public void render(DrawContext context, int mouseX, int mouseY, float delta) {
             super.render(context, mouseX, mouseY, delta);
             context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 12, 0xFFFFFF);
@@ -276,7 +266,8 @@ class MinecraftClientMixin {
             double dz = p.getZ() - client.player.getZ();
             double targetYaw = Math.toDegrees(Math.atan2(dz, dx)) - 90.0;
             double deltaYaw = Math.abs(MathHelper.wrapDegrees((float)(targetYaw - client.player.getYaw())));
-double score = dist + deltaYaw * 0.02 + p.getHealth() * 0.1;
+
+            double score = dist + deltaYaw * 0.02 + p.getHealth() * 0.1;
             if (score < bestScore) { bestScore = score; best = p; }
         }
         return best;
@@ -285,7 +276,7 @@ double score = dist + deltaYaw * 0.02 + p.getHealth() * 0.1;
     private boolean isVisible(MinecraftClient client, Entity target) {
         Vec3d eye = client.player.getEyePos();
         Vec3d to = new Vec3d(target.getX(), target.getY() + target.getHeight() / 2.0, target.getZ());
-        var bhr = client.world.raycast(new RaycastContext(
+var bhr = client.world.raycast(new RaycastContext(
                 eye, to, RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.NONE, client.player));
         return bhr.getType() == HitResult.Type.MISS;
@@ -359,7 +350,7 @@ double score = dist + deltaYaw * 0.02 + p.getHealth() * 0.1;
     }
 
     private void tickFly(MinecraftClient client) {
-if (client.options.jumpKey.isPressed()) {
+        if (client.options.jumpKey.isPressed()) {
             client.player.setVelocity(client.player.getVelocity().x, 0.42, client.player.getVelocity().z);
         } else if (client.options.sneakKey.isPressed()) {
             client.player.setVelocity(client.player.getVelocity().x, -0.42, client.player.getVelocity().z);
@@ -368,79 +359,12 @@ if (client.options.jumpKey.isPressed()) {
         }
         client.player.fallDistance = 0;
     }
-
-    private void tickSpeed(MinecraftClient client) {
+private void tickSpeed(MinecraftClient client) {
         if (client.player.isOnGround() && client.player.isSprinting()) {
             var v = client.player.getVelocity();
             client.player.setVelocity(v.x * 1.35, v.y, v.z * 1.35);
         }
     }
-}
-
-@Mixin(WorldRenderer.class)
-class WorldRendererMixin {
-    @Inject(method = "render", at = @At("TAIL"))
-    private void onRender(MatrixStack matrices, float tickDelta, long limitTime,
-                          boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer,
-                          LightmapTextureManager lightmapTextureManager, Matrix4f projectionMatrix,
-                          CallbackInfo ci) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null) return;
-        if (!CheatMod.chinaHat && !CheatMod.hitboxes) return;
-
-        Vec3d camPos = camera.getCameraPos();
-        VertexConsumerProvider.Immediate immediate = client.getBufferBuilders().getEntityVertexConsumers();
-
-        for (PlayerEntity p : client.world.getPlayers()) {
-            if (p == client.player || !p.isAlive()) continue;
-            if (client.player.distanceTo(p) > 64) continue;
-
-            double x = p.getX() - camPos.x;
-            double y = p.getY() - camPos.y;
-            double z = p.getZ() - camPos.z;
-
-            if (CheatMod.chinaHat) {
-                matrices.push();
-                matrices.translate(x, y + p.getHeight() + 0.2, z);
-                VertexConsumer vc = immediate.getBuffer(RenderLayer.getLines());
-                float r = 0.45f, h = 0.35f;
-                int seg = 8;
-                for (int i = 0; i < seg; i++) {
-                    float a1 = (float)(2 * Math.PI * i / seg);
-                    float a2 = (float)(2 * Math.PI * (i + 1) / seg);
-                    float x1 = MathHelper.cos(a1) * r, z1 = MathHelper.sin(a1) * r;
-                    float x2 = MathHelper.cos(a2) * r, z2 = MathHelper.sin(a2) * r;
-                    vc.vertex(matrices.peek().getPositionMatrix(), x1, 0, z1).color(255, 215, 0, 255).normal(0, 1, 0);
-                    vc.vertex(matrices.peek().getPositionMatrix(), x2, 0, z2).color(255, 215, 0, 255).normal(0, 1, 0);
-                    vc.vertex(matrices.peek().getPositionMatrix(), x1, 0, z1).color(255, 215, 0, 255).normal(0, 1, 0);
-                    vc.vertex(matrices.peek().getPositionMatrix(), 0, h, 0).color(255, 215, 0, 255).normal(0, 1, 0);
-                }
-                matrices.pop();
-            }
-
-            if (CheatMod.hitboxes) {
-                Box box = p.getBoundingBox().offset(-camPos.x, -camPos.y, -camPos.z);
-                VertexConsumer vc = immediate.getBuffer(RenderLayer.getLines());
-                drawBox(matrices, vc, box, 255, 0, 0, 255);
-            }
-        }
-        immediate.draw();
-    }
-
-    private void drawBox(MatrixStack matrices, VertexConsumer vc, Box box, int r, int g, int b, int a) {
-        var m = matrices.peek().getPositionMatrix();
-        float x1 = (float)box.minX, y1 = (float)box.minY, z1 = (float)box.minZ;
-        float x2 = (float)box.maxX, y2 = (float)box.maxY, z2 = (float)box.maxZ;
-        vc.vertex(m, x1, y1, z1).color(r, g, b, a).normal(0, 1, 0);
-        vc.vertex(m, x2, y1, z1).color(r, g, b, a).normal(0, 1, 0);
-        vc.vertex(m, x2, y1, z2).color(r, g, b, a).normal(0, 1, 0);
-        vc.vertex(m, x1, y1, z2).color(r, g, b, a).normal(0, 1, 0);
-        vc.vertex(m, x1, y1, z1).color(r, g, b, a).normal(0, 1, 0);
-vc.vertex(m, x1, y2, z1).color(r, g, b, a).normal(0, 1, 0);
-        vc.vertex(m, x2, y2, z1).color(r, g, b, a).normal(0, 1, 0);
-        vc.vertex(m, x2, y2, z2).color(r, g, b, a).normal(0, 1, 0);
-        vc.vertex(m, x1, y2, z2).color(r, g, b, a).normal(0, 1, 0);
-}
 }
 
 @Mixin(InGameHud.class)
@@ -515,7 +439,7 @@ class InGameHudMixin {
         if (CheatMod.killAura) mods.add("KillAura");
         if (CheatMod.killAura360) mods.add("KillAura360");
         if (CheatMod.triggerBot) mods.add("TriggerBot");
-        if (CheatMod.velocity) mods.add("Velocity");
+if (CheatMod.velocity) mods.add("Velocity");
         if (CheatMod.fly) mods.add("Fly");
         if (CheatMod.speed) mods.add("Speed");
         if (CheatMod.fullbright) mods.add("Fullbright");
@@ -524,7 +448,8 @@ class InGameHudMixin {
         if (CheatMod.chinaHat) mods.add("ChinaHat");
         if (CheatMod.hpIndicator) mods.add("HPIndicator");
         if (CheatMod.hitboxes) mods.add("Hitboxes");
-int my = sh - 10 - mods.size() * 12;
+
+        int my = sh - 10 - mods.size() * 12;
         for (String m : mods) {
             context.drawTextWithShadow(client.textRenderer, Text.literal(m), sw - 80, my, 0x00FF88);
             my += 12;
