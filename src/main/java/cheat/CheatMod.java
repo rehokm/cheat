@@ -1,13 +1,12 @@
 package cheat;
 
+import cheat.gui.RocketMenu;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.InGameHud;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -136,64 +135,8 @@ public static void toggleFps(MinecraftClient client) {
         System.out.println("[ROCKET] Celestial 1.16.5 Style — 1.21.11 (MENU)");
         loadConfig();
     }
-
-    public static class RocketMenu extends Screen {
-        public RocketMenu() {
-            super(Text.literal("ROCKET Menu"));
-        }
-
-        @Override
-        protected void init() {
-            int cx = this.width / 2;
-            int cy = this.height / 2;
-            int w = 190, h = 18, gap = 22;
-
-            addBtn(cx, cy - gap * 6, w, h, "KillAura", killAura, () -> killAura = !killAura);
-            addBtn(cx, cy - gap * 5, w, h, "KillAura360", killAura360, () -> killAura360 = !killAura360);
-            addBtn(cx, cy - gap * 4, w, h, "TriggerBot", triggerBot, () -> triggerBot = !triggerBot);
-            addBtn(cx, cy - gap * 3, w, h, "Velocity", velocity, () -> velocity = !velocity);
-            addBtn(cx, cy - gap * 2, w, h, "Fly", fly, () -> fly = !fly);
-            addBtn(cx, cy - gap, w, h, "Speed", speed, () -> speed = !speed);
-            addBtn(cx, cy, w, h, "Fullbright", fullbright, () -> fullbright = !fullbright);
-            addBtn(cx, cy + gap, w, h, "FpsBoost", fpsBoost, () -> toggleFps(this.client));
-            addBtn(cx, cy + gap * 2, w, h, "ChinaHat", chinaHat, () -> chinaHat = !chinaHat);
-            addBtn(cx, cy + gap * 3, w, h, "HPIndicator", hpIndicator, () -> hpIndicator = !hpIndicator);
-
-            addDrawableChild(ButtonWidget.builder(
-                    Text.literal("Save Config"), b -> saveConfig())
-                    .dimensions(cx - w / 2, cy + gap * 4, w / 2 - 2, h).build());
-            addDrawableChild(ButtonWidget.builder(
-                    Text.literal("Close"), b -> this.close())
-                    .dimensions(cx + 2, cy + gap * 4, w / 2 - 2, h).build());
-        }
-
-        private void addBtn(int cx, int y, int w, int h, String name, boolean state, Runnable action) {
-            addDrawableChild(ButtonWidget.builder(
-                    Text.literal(name + ": " + (state ? "ON" : "OFF")),
-                    b -> { action.run(); refresh(); })
-                    .dimensions(cx - w / 2, y, w, h).build());
-        }
-
-        private void refresh() {
-            this.clearChildren();
-            this.init();
-        }
-
-        @Override
-        public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-            super.render(context, mouseX, mouseY, delta);
-            context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 12, 0xFFFFFF);
-            context.drawCenteredTextWithShadow(this.textRenderer,
-                    Text.literal("Right Shift — закрыть | ЛКМ — переключить"),
-                    this.width / 2, this.height - 24, 0xAAAAAA);
-        }
-
-        @Override
-        public boolean shouldPause() {
-            return false;
-        }
-    }
 }
+
 @Mixin(MinecraftClient.class)
 class MinecraftClientMixin {
     @Inject(method = "tick", at = @At("HEAD"))
@@ -209,8 +152,8 @@ class MinecraftClientMixin {
         boolean rsDown = InputUtil.isKeyPressed(client.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT);
         if (rsDown && !CheatMod.rsHeld) {
             CheatMod.rsHeld = true;
-            if (client.currentScreen == null) client.setScreen(new CheatMod.RocketMenu());
-            else if (client.currentScreen instanceof CheatMod.RocketMenu) client.setScreen(null);
+            if (client.currentScreen == null) client.setScreen(new RocketMenu());
+            else if (client.currentScreen instanceof RocketMenu) client.setScreen(null);
         }
         if (!rsDown) CheatMod.rsHeld = false;
 
@@ -262,8 +205,7 @@ class MinecraftClientMixin {
         double px = target.getX() + target.getVelocity().x * 2.0;
         double py = target.getY() + target.getVelocity().y * 2.0;
         double pz = target.getZ() + target.getVelocity().z * 2.0;
-
-        float[] rot = calcRotationTo(client, px, py + target.getEyeHeight(target.getPose()), pz);
+float[] rot = calcRotationTo(client, px, py + target.getEyeHeight(target.getPose()), pz);
         smoothRotateAdaptive(client, rot[0], rot[1]);
 
         if (!isVisible(client, target)) return;
@@ -297,7 +239,8 @@ class MinecraftClientMixin {
             double dist = client.player.distanceTo(p);
             if (dist > CheatMod.KA_RANGE) continue;
             if (!isVisible(client, p)) continue;
-double dx = p.getX() - client.player.getX();
+
+            double dx = p.getX() - client.player.getX();
             double dz = p.getZ() - client.player.getZ();
             double targetYaw = Math.toDegrees(Math.atan2(dz, dx)) - 90.0;
             double deltaYaw = Math.abs(MathHelper.wrapDegrees((float)(targetYaw - client.player.getYaw())));
@@ -347,7 +290,7 @@ double dx = p.getX() - client.player.getX();
         if (CheatMod.kaCooldown > 0) { CheatMod.kaCooldown--; return; }
 
         List<PlayerEntity> targets = new ArrayList<>();
-        for (PlayerEntity p : client.world.getPlayers()) {
+for (PlayerEntity p : client.world.getPlayers()) {
             if (p == client.player || !p.isAlive()) continue;
             if (p.isSpectator() || p.isCreative()) continue;
             if (client.player.distanceTo(p) <= CheatMod.KA360_RANGE && isVisible(client, p)) {
@@ -379,7 +322,7 @@ double dx = p.getX() - client.player.getX();
     private void tickFly(MinecraftClient client) {
         if (client.options.jumpKey.isPressed()) {
             client.player.setVelocity(client.player.getVelocity().x, 0.42, client.player.getVelocity().z);
-} else if (client.options.sneakKey.isPressed()) {
+        } else if (client.options.sneakKey.isPressed()) {
             client.player.setVelocity(client.player.getVelocity().x, -0.42, client.player.getVelocity().z);
         } else {
             client.player.setVelocity(client.player.getVelocity().x, 0.0, client.player.getVelocity().z);
@@ -426,14 +369,14 @@ class InGameHudMixin {
             double scale = (sh / 2.0) / Math.tan(Math.toRadians(fov / 2.0));
             double sx = sw / 2.0 + rx / rz * scale;
             double sy = sh / 2.0 - dy / rz * scale;
-          if (sx < -100||  sx > sw + 100||  sy < -100 || sy > sh + 100) continue;
+            if (sx < -100  sx > sw + 100  sy < -100 || sy > sh + 100) continue;
 
             if (CheatMod.chinaHat) {
                 int w = 40;
                 context.fill((int)sx - w / 2, (int)sy - 20, (int)sx + w / 2, (int)sy - 16, 0xFFFFD700);
                 context.fill((int)sx - w / 4, (int)sy - 24, (int)sx + w / 4, (int)sy - 20, 0xFFFFD700);
                 context.fill((int)sx - 4, (int)sy - 28, (int)sx + 4, (int)sy - 24, 0xFFFFD700);
-            }
+}
             if (CheatMod.hpIndicator) {
                 String hp = String.format("%.0f/%.0f HP", p.getHealth(), p.getMaxHealth());
                 int tw = client.textRenderer.getWidth(hp);
