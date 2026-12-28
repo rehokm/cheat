@@ -11,12 +11,10 @@ base {
 }
 
 repositories {
-    maven { url 'https://maven.fabricmc.net/' }
-}
-
+maven { url 'https://repo.codemc.io/repository/relativitymc/' }
 dependencies {
     minecraft "com.mojang:minecraft:1.21.11"
-    mappings "net.fabric:yarn:1.21.11+build.6:v2@jar"
+    mappings "net.fabric:yarn:1.21.11+build.6:v2"
     modImplementation "net.fabricmc:fabric-loader:0.19.3"
 }
 
