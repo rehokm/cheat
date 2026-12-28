@@ -8,7 +8,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.option.ParticlesMode;
+
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.LightmapTextureManager;
@@ -69,11 +69,11 @@ public class CheatMod implements ClientModInitializer {
     public static int tbCooldown = 0;
     public static boolean rsHeld = false;
     public static boolean firstTick = true;
-
     public static int origRenderDistance = -1;
-    public static ParticlesMode origParticles = ParticlesMode.ALL;
-    public static boolean origEntityShadows = true;
+    
+    
     public static boolean origVsync = false;
+    
     public static int origMaxFps = 120;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -124,14 +124,14 @@ public static void saveConfig() {
     }
 
     public static void applyFps(MinecraftClient client) {
-        origRenderDistance = client.options.getViewDistance().getValue();
-        origParticles = client.options.getParticles().getValue();
+    
+        
         origEntityShadows = client.options.getEntityShadows().getValue();
         origVsync = client.options.getEnableVsync().getValue();
         origMaxFps = client.options.getMaxFps().getValue();
-
-        client.options.getViewDistance().setValue(2);
-        client.options.getParticles().setValue(ParticlesMode.MINIMAL);
+        
+    
+       
         client.options.getEntityShadows().setValue(false);
         client.options.getEnableVsync().setValue(false);
         client.options.getMaxFps().setValue(300);
@@ -140,9 +140,9 @@ public static void saveConfig() {
 
     public static void restoreFps(MinecraftClient client) {
         if (origRenderDistance < 0) return;
-        client.options.getViewDistance().setValue(origRenderDistance);
+      
         client.options.getParticles().setValue(origParticles);
-        client.options.getEntityShadows().setValue(origEntityShadows);
+      
         client.options.getEnableVsync().setValue(origVsync);
         client.options.getMaxFps().setValue(origMaxFps);
         client.options.write();
