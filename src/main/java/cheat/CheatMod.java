@@ -440,3 +440,94 @@ vc.vertex(m, x1, y2, z1).color(r, g, b, a).normal(0, 1, 0);
         vc.vertex(m, x2, y2, z1).color(r, g, b, a).normal(0, 1, 0);
         vc.vertex(m, x2, y2, z2).color(r, g, b, a).normal(0, 1, 0);
         vc.vertex(m, x1, y2, z2).color(r, g, b, a).normal(0, 1, 0);
+}
+}
+
+@Mixin(InGameHud.class)
+class InGameHudMixin {
+    @Inject(method = "render", at = @At("TAIL"))
+    private void onRenderHud(DrawContext context, float tickDelta, CallbackInfo ci) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || client.world == null) return;
+
+        int sw = client.getWindow().getScaledWidth();
+        int sh = client.getWindow().getScaledHeight();
+
+        int y = 10;
+        context.drawTextWithShadow(client.textRenderer, Text.literal("Active potions"), 6, y, 0xFFFF55);
+        y += 12;
+        for (StatusEffectInstance e : client.player.getStatusEffects()) {
+            String name = e.getEffectType().value().getName().getString();
+            int sec = e.getDuration() / 20;
+            context.drawTextWithShadow(client.textRenderer,
+                    Text.literal(name + " " + sec + "s"), 6, y, 0xFFFFFF);
+            y += 12;
+        }
+
+        y += 6;
+        context.drawTextWithShadow(client.textRenderer, Text.literal("Cooldowns"), 6, y, 0xFFFF55);
+        y += 12;
+        ItemStack main = client.player.getMainHandStack();
+        if (!main.isEmpty()) {
+            float cd = client.player.getItemCooldownManager().getCooldownProgress(main, tickDelta);
+            context.drawTextWithShadow(client.textRenderer,
+                    Text.literal(main.getName().getString() + (cd > 0 ? " CD" : " Ready")),
+                    6, y, 0xFFFFFF);
+        }
+
+        if (CheatMod.targetHud) {
+            PlayerEntity target = null;
+            double best = CheatMod.KA_RANGE + 2;
+            for (PlayerEntity p : client.world.getPlayers()) {
+                if (p == client.player || !p.isAlive()) continue;
+                double d = client.player.distanceTo(p);
+                if (d < best) { best = d; target = p; }
+            }
+            if (target != null) {
+                int cx = sw / 2;
+                int cy = sh / 2 - 60;
+                context.fill(cx - 90, cy - 6, cx + 90, cy + 44, 0x80000000);
+                context.drawCenteredTextWithShadow(client.textRenderer,
+                        Text.literal(target.getName().getString()), cx, cy, 0xFFFFFF);
+                context.drawCenteredTextWithShadow(client.textRenderer,
+                        Text.literal(String.format("%.1f HP | %.1f m", target.getHealth(), best)),
+                        cx, cy + 14, 0xFF5555);
+                context.drawCenteredTextWithShadow(client.textRenderer,
+                        Text.literal("Target"), cx, cy + 28, 0xAAAAAA);
+            }
+        }
+
+        int rx = sw - 130;
+        int ry = 10;
+        context.fill(rx - 4, ry - 4, sw - 4, ry + 52, 0x80000000);
+        context.drawTextWithShadow(client.textRenderer,
+                Text.literal("Server: " + (client.getCurrentServerEntry() != null
+                        ? client.getCurrentServerEntry().address : "Singleplayer")),
+                rx, ry, 0xFFFF55);
+        context.drawTextWithShadow(client.textRenderer,
+                Text.literal("TPS: ~20.0"), rx, ry + 14, 0xFFFFFF);
+        context.drawTextWithShadow(client.textRenderer,
+                Text.literal("Online: " + client.world.getPlayers().size()), rx, ry + 28, 0xFFFFFF);
+        context.drawTextWithShadow(client.textRenderer,
+                Text.literal("Ping: 0ms"), rx, ry + 42, 0xFFFFFF);
+
+        List<String> mods = new ArrayList<>();
+        if (CheatMod.killAura) mods.add("KillAura");
+        if (CheatMod.killAura360) mods.add("KillAura360");
+        if (CheatMod.triggerBot) mods.add("TriggerBot");
+        if (CheatMod.velocity) mods.add("Velocity");
+        if (CheatMod.fly) mods.add("Fly");
+        if (CheatMod.speed) mods.add("Speed");
+        if (CheatMod.fullbright) mods.add("Fullbright");
+        if (CheatMod.fpsBoost) mods.add("FpsBoost");
+        if (CheatMod.esp) mods.add("ESP");
+        if (CheatMod.chinaHat) mods.add("ChinaHat");
+        if (CheatMod.hpIndicator) mods.add("HPIndicator");
+        if (CheatMod.hitboxes) mods.add("Hitboxes");
+int my = sh - 10 - mods.size() * 12;
+        for (String m : mods) {
+            context.drawTextWithShadow(client.textRenderer, Text.literal(m), sw - 80, my, 0x00FF88);
+            my += 12;
+        }
+    }
+}
