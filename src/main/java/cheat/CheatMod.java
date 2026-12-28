@@ -282,12 +282,8 @@ class MinecraftClientMixin {
         }
         return best;
     }
-
+ 
     private boolean isVisible(MinecraftClient client, Entity target) {
-        Vec3d eye = client.player.getEyePos();
-        Vec3d to = new Vec3d(target.getX(), target.getY() + target.getHeight() / 2.0, target.getZ());
-        var bhr = client.world.raycast(new RaycastContext(
-       private boolean isVisible(MinecraftClient client, Entity target) {
     Vec3d eye = client.player.getEyePos();
     Vec3d to = new Vec3d(target.getX(), target.getY() + target.getHeight() / 2.0, target.getZ());
     var bhr = client.world.raycast(new RaycastContext(
