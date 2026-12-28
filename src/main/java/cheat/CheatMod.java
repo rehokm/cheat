@@ -402,7 +402,7 @@ class WorldRendererMixin {
             if (CheatMod.chinaHat) {
                 matrices.push();
                 matrices.translate(x, y + p.getHeight() + 0.2, z);
-                VertexConsumer vc = immediate.getBuffer(RenderLayer.getDebugLineStrip(1.0));
+                VertexConsumer vc = immediate.getBuffer(RenderLayer.getLines());
                 float r = 0.45f, h = 0.35f;
                 int seg = 8;
                 for (int i = 0; i < seg; i++) {
@@ -420,7 +420,7 @@ class WorldRendererMixin {
 
             if (CheatMod.hitboxes) {
                 Box box = p.getBoundingBox().offset(-camPos.x, -camPos.y, -camPos.z);
-                VertexConsumer vc = immediate.getBuffer(RenderLayer.getDebugLineStrip(1.0));
+                VertexConsumer vc = immediate.getBuffer(RenderLayer.getLines());
                 drawBox(matrices, vc, box, 255, 0, 0, 255);
             }
         }
