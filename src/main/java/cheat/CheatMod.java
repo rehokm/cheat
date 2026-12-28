@@ -410,7 +410,7 @@ class InGameHudMixin {
             if (client.player.distanceTo(p) > 64) continue;
 
             Vec3d pos = new Vec3d(p.getX(), p.getY() + p.getHeight() + 0.2, p.getZ());
-            Vec3d cam = client.gameRenderer.getCamera().getPos();
+            Vec3d cam = client.gameRenderer.getCamera().getCameraPos();
 
             double dx = pos.x - cam.x;
             double dy = pos.y - cam.y;
