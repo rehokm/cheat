@@ -141,7 +141,7 @@ public static void saveConfig() {
     public static void restoreFps(MinecraftClient client) {
         if (origRenderDistance < 0) return;
       
-        client.options.getParticles().setValue(origParticles);
+        client.options.getParticles().setValue();
       
         client.options.getEnableVsync().setValue(origVsync);
         client.options.getMaxFps().setValue(origMaxFps);
