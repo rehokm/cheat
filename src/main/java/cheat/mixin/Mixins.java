@@ -230,7 +230,7 @@ targets.sort(Comparator.comparingDouble(client.player::distanceTo));
 @Mixin(InGameHud.class)
 class InGameHudMixin {
     @Inject(method = "render", at = @At("TAIL"))
-    private void onRenderHud(DrawContext context,net.minecraft.client.render.RendereTickCounter tickCounter, CallbackInfo ci ) {
+    private void onRenderHud(DrawContext context,net.minecraft.client.render.RenderTickCounter tickCounter, CallbackInfo ci ) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.world == null) return;
         float tickDelta = tickCounter.getTickDelta(false);
