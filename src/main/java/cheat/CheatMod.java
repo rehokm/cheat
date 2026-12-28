@@ -287,15 +287,16 @@ class MinecraftClientMixin {
         Vec3d eye = client.player.getEyePos();
         Vec3d to = new Vec3d(target.getX(), target.getY() + target.getHeight() / 2.0, target.getZ());
         var bhr = client.world.raycast(new RaycastContext(
-                eye, to, RaycastContext.ShapeType.COLLIDER,
-                RaycastContext.FluidHandling.NONE, client.player));
-        return bhr.getType() == HitResult.Type.MISS;
-    }
+       private boolean isVisible(MinecraftClient client, Entity target) {
+    Vec3d eye = client.player.getEyePos();
+    Vec3d to = new Vec3d(target.getX(), target.getY() + target.getHeight() / 2.0, target.getZ());
+    var bhr = client.world.raycast(new RaycastContext(
+            eye, to, RaycastContext.ShapeType.COLLIDER,
+            RaycastContext.FluidHandling.NONE, client.player));
+    return bhr.getType() == HitResult.Type.MISS;
+}
 
-    private float[] calcRotationTo(MinecraftClient client, double tx, double ty, double tz) {
-double dx = tx - client.player.getX();
-        double dy = ty - (client.player.getY() + client.player.getEyeHeight(client.player.getPose()));
-        private float[] calcRotationTo(MinecraftClient client, double tx, double ty, double tz) {
+private float[] calcRotationTo(MinecraftClient client, double tx, double ty, double tz) {
     double dx = tx - client.player.getX();
     double dy = ty - (client.player.getY() + client.player.getEyeHeight(client.player.getPose()));
     double dz = tz - client.player.getZ();
