@@ -295,14 +295,18 @@ class MinecraftClientMixin {
     private float[] calcRotationTo(MinecraftClient client, double tx, double ty, double tz) {
 double dx = tx - client.player.getX();
         double dy = ty - (client.player.getY() + client.player.getEyeHeight(client.player.getPose()));
-        double dz = tz - client.player.getZ();
-        double dist = Math.sqrt(dx * dx + dz * dz);
-        float yaw = (float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.
-                            private void smoothRotateAdaptive(MinecraftClient client, float targetYaw, float targetPitch) {
-        float curYaw = client.player.getYaw();
-        float deltaYaw = MathHelper.wrapDegrees(targetYaw - curYaw);
-        float step = MathHelper.clamp(Math.abs(deltaYaw) * 0.35f, 4f, 18f);
-        client.player.setYaw(curYaw + MathHelper.clamp(deltaYaw, -step, step));
+        private float[] calcRotationTo(MinecraftClient client, double tx, double ty, double tz) {
+    double dx = tx - client.player.getX();
+    double dy = ty - (client.player.getY() + client.player.getEyeHeight(client.player.getPose()));
+    double dz = tz - client.player.getZ();
+    double dist = Math.sqrt(dx * dx + dz * dz);
+    float yaw = (float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+    float pitch = (float)(-Math.toDegrees(Math.atan2(dy, dist)));
+    return new float[]{yaw, pitch};
+}
+
+private void smoothRotateAdaptive(MinecraftClient client, float targetYaw, float targetPitch) {
+
 
         float curPitch = client.player.getPitch();
         float deltaPitch = targetPitch - curPitch;
