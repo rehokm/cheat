@@ -1,13 +1,13 @@
 plugins {
-    id 'fabric-loom' version '1.10-SNAPSHOT'
+    id 'fabric-loom' version '1.11-SNAPSHOT'
     id 'maven-publish'
 }
 
-version = project.mod_version
-group = project.maven_group
+version = '1.0'
+group = 'cheat'
 
 base {
-    archivesName = project.archives_base_name
+    archivesName = 'cheat'
 }
 
 repositories {
@@ -15,13 +15,13 @@ repositories {
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    minecraft "com.mojang:minecraft:1.21.11"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:0.19.3"
 }
 
 processResources {
-    inputs.property "version", project.version
+    inputs.property "version", version
     filteringCharset "UTF-8"
 }
 
