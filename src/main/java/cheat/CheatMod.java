@@ -369,7 +369,7 @@ class InGameHudMixin {
             double scale = (sh / 2.0) / Math.tan(Math.toRadians(fov / 2.0));
             double sx = sw / 2.0 + rx / rz * scale;
             double sy = sh / 2.0 - dy / rz * scale;
-            if (sx < -100  sx > sw + 100  sy < -100 || sy > sh + 100) continue;
+            if (sx < -100||  sx > sw + 100 || sy < -100 || sy > sh + 100) continue;
 
             if (CheatMod.chinaHat) {
                 int w = 40;
