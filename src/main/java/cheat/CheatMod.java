@@ -6,10 +6,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.InGameHud;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
@@ -56,8 +53,11 @@ public class CheatMod implements ClientModInitializer {
 
     public static int kaCooldown = 0;
     public static int tbCooldown = 0;
-    public static boolean rsHeld = false;
     public static boolean firstTick = true;
+
+    public static boolean key7Held = false;
+    public static boolean key8Held = false;
+    public static boolean key9Held = false;
 
     public static int origRenderDistance = -1;
     public static boolean origEntityShadows = true;
@@ -95,8 +95,8 @@ public class CheatMod implements ClientModInitializer {
             c.killAura = killAura; c.killAura360 = killAura360;
             c.triggerBot = triggerBot; c.velocity = velocity;
             c.fly = fly; c.speed = speed;
-c.fullbright = fullbright; c.fpsBoost = fpsBoost; c.esp = esp;
-            c.chinaHat = chinaHat; c.hpIndicator = hpIndicator;
+            c.fullbright = fullbright; c.fpsBoost = fpsBoost; c.esp = esp;
+c.chinaHat = chinaHat; c.hpIndicator = hpIndicator;
             c.hitboxes = hitboxes; c.targetHud = targetHud;
             FileWriter w = new FileWriter(CONFIG);
             GSON.toJson(c, w);
@@ -136,63 +136,8 @@ c.fullbright = fullbright; c.fpsBoost = fpsBoost; c.esp = esp;
 
     @Override
     public void onInitializeClient() {
-        System.out.println("[ROCKET] Celestial-style 1.21.11 — ALL IN ONE");
+        System.out.println("[ROCKET] Celestial-style 1.21.11 — NO GUI, keys 7/8/9");
         loadConfig();
-    }
-
-    public static class CelestialMenu extends Screen {
-        public CelestialMenu() {
-            super(Text.literal("Celestial 1.16.5 Style — 1.21.11"));
-        }
-
-        @Override
-        protected void init() {
-            int cx = this.width / 2;
-            int cy = this.height / 2;
-            int w = 190, h = 18, gap = 20;
-
-            addBtn(cx, cy - gap * 6, w, h, "KillAura", killAura, () -> killAura = !killAura);
-            addBtn(cx, cy - gap * 5, w, h, "KillAura360", killAura360, () -> killAura360 = !killAura360);
-            addBtn(cx, cy - gap * 4, w, h, "TriggerBot", triggerBot, () -> triggerBot = !triggerBot);
-            addBtn(cx, cy - gap * 3, w, h, "Velocity", velocity, () -> velocity = !velocity);
-            addBtn(cx, cy - gap * 2, w, h, "Fly", fly, () -> fly = !fly);
-            addBtn(cx, cy - gap, w, h, "Speed", speed, () -> speed = !speed);
-            addBtn(cx, cy, w, h, "Fullbright", fullbright, () -> fullbright = !fullbright);
-            addBtn(cx, cy + gap, w, h, "ESP", esp, () -> esp = !esp);
-            addBtn(cx, cy + gap * 2, w, h, "ChinaHat", chinaHat, () -> chinaHat = !chinaHat);
-            addBtn(cx, cy + gap * 3, w, h, "HPIndicator", hpIndicator, () -> hpIndicator = !hpIndicator);
-            addBtn(cx, cy + gap * 4, w, h, "Hitboxes", hitboxes, () -> hitboxes = !hitboxes);
-            addBtn(cx, cy + gap * 5, w, h, "FpsBoost", fpsBoost, () -> toggleFps(this.client));
-
-            addDrawableChild(ButtonWidget.builder(
-                    Text.literal("Save Config"), b -> saveConfig())
-                    .dimensions(cx - w / 2, cy + gap * 6, w / 2 - 2, h).build());
-            addDrawableChild(ButtonWidget.builder(
-                    Text.literal("Close"), b -> this.close())
-                    .dimensions(cx + 2, cy + gap * 6, w / 2 - 2, h).build());
-        }
-
-        private void addBtn(int cx, int y, int w, int h, String name, boolean state, Runnable action) {
-            addDrawableChild(ButtonWidget.builder(
-                    Text.literal(name + ": " + (state ? "ON" : "OFF")),
-                    b -> { action.run(); refresh(); })
-                    .dimensions(cx - w / 2, y, w, h).build());
-        }
-
-        private void refresh() {
-            this.clearChildren();
-            this.init();
-        }
-@Override
-        public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-            super.render(context, mouseX, mouseY, delta);
-            context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 12, 0xFFFFFF);
-        }
-
-        @Override
-        public boolean shouldPause() {
-            return false;
-        }
     }
 }
 
@@ -208,19 +153,29 @@ class MinecraftClientMixin {
             if (CheatMod.fpsBoost) CheatMod.applyFps(client);
         }
 
-        boolean rsDown = InputUtil.isKeyPressed(client.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT);
-        if (rsDown && !CheatMod.rsHeld) {
-            CheatMod.rsHeld = true;
-            if (client.currentScreen == null) client.setScreen(new CheatMod.CelestialMenu());
-            else if (client.currentScreen instanceof CheatMod.CelestialMenu) client.setScreen(null);
-        }
-        if (!rsDown) CheatMod.rsHeld = false;
-
         if (client.currentScreen != null) return;
 
-        if (client.options.inventoryKey.isPressed()) CheatMod.killAura = !CheatMod.killAura;
-        if (client.options.dropKey.isPressed()) CheatMod.triggerBot = !CheatMod.triggerBot;
-        if (client.options.jumpKey.isPressed()) CheatMod.toggleFps(client);
+        boolean pressed7 = InputUtil.isKeyPressed(client.getWindow(), GLFW.GLFW_KEY_7);
+        boolean pressed8 = InputUtil.isKeyPressed(client.getWindow(), GLFW.GLFW_KEY_8);
+        boolean pressed9 = InputUtil.isKeyPressed(client.getWindow(), GLFW.GLFW_KEY_9);
+
+        if (pressed7 && !CheatMod.key7Held) {
+            CheatMod.key7Held = true;
+            CheatMod.killAura = !CheatMod.killAura;
+        }
+        if (!pressed7) CheatMod.key7Held = false;
+
+        if (pressed8 && !CheatMod.key8Held) {
+            CheatMod.key8Held = true;
+            CheatMod.toggleFps(client);
+        }
+        if (!pressed8) CheatMod.key8Held = false;
+
+        if (pressed9 && !CheatMod.key9Held) {
+            CheatMod.key9Held = true;
+            CheatMod.triggerBot = !CheatMod.triggerBot;
+        }
+        if (!pressed9) CheatMod.key9Held = false;
 
         if (CheatMod.killAura360) tickKillAura360(client);
         else if (CheatMod.killAura) tickKillAura(client);
@@ -244,8 +199,7 @@ class MinecraftClientMixin {
         smoothRotateAdaptive(client, rot[0], rot[1]);
 
         if (!isVisible(client, target)) return;
-
-        client.interactionManager.attackEntity(client.player, target);
+client.interactionManager.attackEntity(client.player, target);
         client.player.swingHand(Hand.MAIN_HAND);
         CheatMod.kaCooldown = 4 + (int)(Math.random() * 5);
     }
@@ -276,7 +230,7 @@ class MinecraftClientMixin {
     private boolean isVisible(MinecraftClient client, Entity target) {
         Vec3d eye = client.player.getEyePos();
         Vec3d to = new Vec3d(target.getX(), target.getY() + target.getHeight() / 2.0, target.getZ());
-var bhr = client.world.raycast(new RaycastContext(
+        var bhr = client.world.raycast(new RaycastContext(
                 eye, to, RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.NONE, client.player));
         return bhr.getType() == HitResult.Type.MISS;
@@ -332,8 +286,7 @@ var bhr = client.world.raycast(new RaycastContext(
 
     private void tickTriggerBot(MinecraftClient client) {
         if (CheatMod.tbCooldown > 0) { CheatMod.tbCooldown--; return; }
-
-        Entity hit = client.crosshairTarget instanceof EntityHitResult ehr ? ehr.getEntity() : null;
+Entity hit = client.crosshairTarget instanceof EntityHitResult ehr ? ehr.getEntity() : null;
         if (hit instanceof PlayerEntity p && p != client.player && p.isAlive()
                 && client.player.distanceTo(p) <= CheatMod.KA_RANGE) {
             client.interactionManager.attackEntity(client.player, p);
@@ -359,7 +312,8 @@ var bhr = client.world.raycast(new RaycastContext(
         }
         client.player.fallDistance = 0;
     }
-private void tickSpeed(MinecraftClient client) {
+
+    private void tickSpeed(MinecraftClient client) {
         if (client.player.isOnGround() && client.player.isSprinting()) {
             var v = client.player.getVelocity();
             client.player.setVelocity(v.x * 1.35, v.y, v.z * 1.35);
@@ -420,8 +374,7 @@ class InGameHudMixin {
                         Text.literal("Target"), cx, cy + 28, 0xAAAAAA);
             }
         }
-
-        int rx = sw - 130;
+int rx = sw - 130;
         int ry = 10;
         context.fill(rx - 4, ry - 4, sw - 4, ry + 52, 0x80000000);
         context.drawTextWithShadow(client.textRenderer,
@@ -439,7 +392,7 @@ class InGameHudMixin {
         if (CheatMod.killAura) mods.add("KillAura");
         if (CheatMod.killAura360) mods.add("KillAura360");
         if (CheatMod.triggerBot) mods.add("TriggerBot");
-if (CheatMod.velocity) mods.add("Velocity");
+        if (CheatMod.velocity) mods.add("Velocity");
         if (CheatMod.fly) mods.add("Fly");
         if (CheatMod.speed) mods.add("Speed");
         if (CheatMod.fullbright) mods.add("Fullbright");
